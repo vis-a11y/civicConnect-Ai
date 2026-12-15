@@ -22,7 +22,7 @@ try {
   const defaultMuni = await ensureDefaultTenantsAndDepartments();
 
   const updatedUsers = await User.updateMany(
-    { municipality: null },
+    { role: { $ne: "admin" }, municipality: null },
     { $set: { municipality: defaultMuni._id } }
   );
   if (updatedUsers.modifiedCount > 0) {

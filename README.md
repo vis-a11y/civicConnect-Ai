@@ -4,7 +4,7 @@ Full-stack municipal grievance routing and resolution platform built with React,
 
 ## Stack
 
-- **Frontend**: React 18, Webpack 5, Tailwind CSS, React Router, Axios
+- **Frontend**: React 18, Vite, Tailwind CSS, React Router, Axios
 - **Backend**: Node.js, Express 5, MongoDB / Mongoose, JWT + bcrypt, Multer
 - **Routing**: Built-in Node.js keyword & priority grievance router (no separate ML server required)
 
@@ -39,14 +39,21 @@ Frontend: `http://localhost:5173`
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for Docker Compose (`docker-compose.yml`), Render Blueprint (`render.yaml`), Vercel/Netlify SPA routing, CI checks (`.github/workflows/ci.yml`), and production environment hardening.
 
-## Demo Accounts (after `npm run seed`)
+## Default Login Accounts (after `npm run seed`)
 
-- **Admin**: `admin@civicconnect.ai` / `password123`
-- **Citizen**: `citizen@example.com` / `password123`
-- **Police**: `police@department.gov` / `password123`
-- **Municipal**: `municipal@department.gov` / `password123`
-- **Hospital**: `hospital@department.gov` / `password123`
-- **NGO**: `ngo@department.gov` / `password123`
+Running `npm run seed` in `server/` removes legacy demo records (`Central City Demo`, placeholder users, and sample dummy grievances) and provisions:
+- **Admin**: `admin@civicconnect.in` / `CivicAdmin@2026` (override via `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`)
+- **Citizen**: `ananya.patel@civicconnect.in` / `CivicUser@2026` (override via `SEED_CITIZEN_EMAIL` / `SEED_CITIZEN_PASSWORD`)
+- **Police**: `police@civicconnect.in` / `CivicPolice@2026`
+- **Municipal**: `municipal@civicconnect.in` / `CivicMunicipal@2026`
+- **Hospital**: `hospital@civicconnect.in` / `CivicHospital@2026`
+- **NGO**: `ngo@civicconnect.in` / `CivicNgo@2026`
+- **Department**: `department@civicconnect.in` / `CivicDept@2026`
+- **2 Municipal Corporations**: Brihanmumbai Municipal Corporation (`BMC`, Maharashtra) and Municipal Corporation of Delhi (`MCD`, Delhi)
+- **6 Routing Departments**: `PWD`, `SWM`, `WSB`, `TPS`, `PUP`, `MGC`
+- **2 Initial Grievances** (Mumbai & New Delhi)
+
+In production (`ALLOW_PUBLIC_ROLE_REGISTRATION=false`), register new staff/admin accounts with `STAFF_INVITE_CODE` / `ADMIN_INVITE_CODE` on `/auth?mode=register`.
 
 ## Main API Endpoints
 
@@ -86,7 +93,9 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for Docker Compose (`docker-compose.yml`), Re
 - `DELETE /api/notifications/:id`
 
 ### Dashboard & Admin Routing
+- `GET /api/dashboard/public` (public aggregate metrics)
 - `GET /api/dashboard`
 - `GET /api/dashboard/admin/metrics` (admin)
 - `GET /api/dashboard/admin/performance` (admin)
 - `POST /api/dashboard/admin/override` (admin)
+"# civicConnect-Ai" 

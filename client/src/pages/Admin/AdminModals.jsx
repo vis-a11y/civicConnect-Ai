@@ -179,7 +179,7 @@ export function DepartmentModal({ isOpen, onClose, deptForm, setDeptForm, onSubm
                 type="email"
                 value={deptForm.contactEmail}
                 onChange={(e) => setDeptForm({ ...deptForm, contactEmail: e.target.value })}
-                placeholder="dept@civicconnect.gov"
+                placeholder="pwd@civicconnect.in"
               />
             </div>
             <div>
@@ -187,7 +187,7 @@ export function DepartmentModal({ isOpen, onClose, deptForm, setDeptForm, onSubm
               <Input
                 value={deptForm.contactPhone}
                 onChange={(e) => setDeptForm({ ...deptForm, contactPhone: e.target.value })}
-                placeholder="+1-555-0100"
+                placeholder="e.g. 1916 or +91-22-22694725"
               />
             </div>
           </div>

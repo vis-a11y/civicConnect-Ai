@@ -1,5 +1,10 @@
 import apiClient from './client';
 
+export const getPublicMetrics = async () => {
+  const { data } = await apiClient.get('/dashboard/public');
+  return data;
+};
+
 export const getDashboardSummary = async () => {
   const { data } = await apiClient.get('/dashboard');
   return data;

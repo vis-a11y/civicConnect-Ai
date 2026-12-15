@@ -1,10 +1,36 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../components/ui/Button';
 import { useAuth } from '../context/useAuth';
+import { getPublicMetrics } from '../api/dashboard';
 import { Activity, ShieldCheck, Zap, BarChart3, Globe, ArrowRight } from 'lucide-react';
 
 export default function Landing() {
   const { isAuthenticated, user } = useAuth();
+  const [liveStats, setLiveStats] = useState({
+    totalGrievances: 0,
+    processingSpeedAvg: 'N/A',
+    activeMunicipalities: 0,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    getPublicMetrics()
+      .then((data) => {
+        if (!cancelled && data) {
+          setLiveStats({
+            totalGrievances: data.totalGrievances ?? 0,
+            processingSpeedAvg: data.processingSpeedAvg || 'N/A',
+            activeMunicipalities: data.activeMunicipalities ?? 0,
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const role = user?.role?.toLowerCase();
   const homeRoute =
     role === 'admin'
@@ -14,9 +40,9 @@ export default function Landing() {
         : '/department/workspace';
 
   const stats = [
-    { label: 'Total Processed', value: '1.2M+', icon: Globe, color: 'text-ai' },
-    { label: 'Avg Resolution Time', value: '4.2 Hrs', icon: BarChart3, color: 'text-primary' },
-    { label: 'AI Accuracy Rate', value: '98.7%', icon: Zap, color: 'text-success' },
+    { label: 'Grievances Tracked', value: String(liveStats.totalGrievances), icon: Globe, color: 'text-ai' },
+    { label: 'Avg Resolution Time', value: liveStats.processingSpeedAvg, icon: BarChart3, color: 'text-primary' },
+    { label: 'Active Municipalities', value: String(liveStats.activeMunicipalities), icon: Zap, color: 'text-success' },
   ];
 
   return (
@@ -54,7 +80,7 @@ export default function Landing() {
         <div className="max-w-4xl mx-auto">
           <div className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-sm font-medium text-primary mb-8">
             <span className="h-2 w-2 rounded-full bg-primary mr-2" />
-            System Live: Routing Grievances Globally
+            Municipal Grievance &amp; Automated Department Routing
           </div>
 
           <h1 className="text-5xl md:text-7xl font-extrabold text-white tracking-tight leading-tight mb-6">
@@ -65,7 +91,7 @@ export default function Landing() {
           </h1>
 
           <p className="text-lg md:text-xl text-gray-400 mb-10 max-w-2xl mx-auto leading-relaxed">
-            Use Artificial Intelligence to categorize, prioritize, and route citizen grievances directly to the right department.
+            Automatically categorize, prioritize, and route citizen grievances directly to the right municipal department.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-4 justify-center">

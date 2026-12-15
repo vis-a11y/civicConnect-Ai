@@ -5,8 +5,18 @@ import { getMunicipalities } from '../../api/municipalities';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Card } from '../../components/ui/Card';
-import { Activity, ShieldCheck, Mail, Lock, User, Phone } from 'lucide-react';
+import { Activity, ShieldCheck, Mail, Lock, User, Phone, KeyRound, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const DEFAULT_ACCOUNTS = [
+  { label: 'Admin', email: 'admin@civicconnect.in', password: 'CivicAdmin@2026' },
+  { label: 'Citizen', email: 'ananya.patel@civicconnect.in', password: 'CivicUser@2026' },
+  { label: 'Police', email: 'police@civicconnect.in', password: 'CivicPolice@2026' },
+  { label: 'Municipal', email: 'municipal@civicconnect.in', password: 'CivicMunicipal@2026' },
+  { label: 'Hospital', email: 'hospital@civicconnect.in', password: 'CivicHospital@2026' },
+  { label: 'NGO', email: 'ngo@civicconnect.in', password: 'CivicNgo@2026' },
+  { label: 'Department', email: 'department@civicconnect.in', password: 'CivicDept@2026' },
+];
 
 export default function AuthPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -23,8 +33,11 @@ export default function AuthPage() {
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState('Citizen');
   const [municipality, setMunicipality] = useState('');
-  const [email, setEmail] = useState('admin@civicconnect.ai');
-  const [password, setPassword] = useState('password123');
+  const [inviteCode, setInviteCode] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [selectedAccount, setSelectedAccount] = useState(null);
 
   useEffect(() => {
     getMunicipalities().then(setMunicipalities).catch(() => {});
@@ -32,17 +45,15 @@ export default function AuthPage() {
 
   useEffect(() => {
     setError('');
-    if (isLogin) {
-      setEmail('admin@civicconnect.ai');
-      setPassword('password123');
-    } else {
-      setName('');
-      setPhone('');
-      setRole('Citizen');
-      setMunicipality('');
-      setEmail('');
-      setPassword('');
-    }
+    setName('');
+    setPhone('');
+    setRole('Citizen');
+    setMunicipality('');
+    setInviteCode('');
+    setEmail('');
+    setPassword('');
+    setShowPassword(false);
+    setSelectedAccount(null);
   }, [isLogin]);
 
   useEffect(() => {
@@ -83,6 +94,7 @@ export default function AuthPage() {
           phone: phone.trim(),
           role,
           municipality: municipality || null,
+          ...(inviteCode.trim() ? { inviteCode: inviteCode.trim() } : {}),
         });
       }
     } catch (err) {
@@ -94,9 +106,10 @@ export default function AuthPage() {
     }
   };
 
-  const quickFill = (demoEmail) => {
-    setEmail(demoEmail);
-    setPassword('password123');
+  const quickFill = (account) => {
+    setSelectedAccount(account);
+    setEmail(account.email);
+    setPassword(account.password);
     setError('');
   };
 
@@ -140,6 +153,32 @@ export default function AuthPage() {
             </div>
           )}
 
+          {isLogin && (
+            <div className="mb-5 space-y-2">
+              <span className="text-xs text-gray-400 block">Click a role to load default login:</span>
+              <div className="flex flex-wrap gap-2">
+                {DEFAULT_ACCOUNTS.map((acc) => (
+                  <Button
+                    key={acc.label}
+                    size="sm"
+                    variant={selectedAccount?.label === acc.label ? 'primary' : 'outline'}
+                    onClick={() => quickFill(acc)}
+                  >
+                    {acc.label}
+                  </Button>
+                ))}
+              </div>
+              {selectedAccount && (
+                <div className="rounded-lg border border-primary/25 bg-primary/10 px-3 py-2 text-xs text-gray-200 flex flex-wrap justify-between gap-2">
+                  <span>
+                    <strong className="text-primaryFocus">{selectedAccount.label}:</strong> {selectedAccount.email}
+                  </span>
+                  <span className="font-mono text-gray-300">{selectedAccount.password}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           <form onSubmit={handleSubmit} className="space-y-4">
             {!isLogin && (
               <>
@@ -175,6 +214,7 @@ export default function AuthPage() {
                   <option value="Hospital" className="bg-surface text-white">Hospital</option>
                   <option value="NGO" className="bg-surface text-white">NGO</option>
                   <option value="Municipal" className="bg-surface text-white">Municipal Corporation</option>
+                  <option value="Department" className="bg-surface text-white">Department Officer</option>
                   <option value="Admin" className="bg-surface text-white">System Admin</option>
                 </select>
 
@@ -194,6 +234,18 @@ export default function AuthPage() {
                     ))}
                   </select>
                 )}
+
+                {role !== 'Citizen' && (
+                  <div className="relative">
+                    <KeyRound className="absolute left-3 top-3.5 h-5 w-5 text-gray-500" />
+                    <Input
+                      value={inviteCode}
+                      onChange={(e) => setInviteCode(e.target.value)}
+                      placeholder="Invite Code (required when public staff signup is disabled)"
+                      className="pl-10"
+                    />
+                  </div>
+                )}
               </>
             )}
 
@@ -202,7 +254,10 @@ export default function AuthPage() {
               <Input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setSelectedAccount(null);
+                }}
                 placeholder="Email Address"
                 className="pl-10"
                 required
@@ -212,25 +267,25 @@ export default function AuthPage() {
             <div className="relative">
               <Lock className="absolute left-3 top-3.5 h-5 w-5 text-gray-500" />
               <Input
-                type="password"
+                type={showPassword ? 'text' : 'password'}
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setSelectedAccount(null);
+                }}
                 placeholder="Password"
-                className="pl-10"
+                className="pl-10 pr-10"
                 required
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                className="absolute right-3 top-3.5 text-gray-400 hover:text-white"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
             </div>
-
-            {isLogin && (
-              <div className="pt-1 flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => quickFill('admin@civicconnect.ai')}>Admin</Button>
-                <Button size="sm" variant="outline" onClick={() => quickFill('citizen@example.com')}>Citizen</Button>
-                <Button size="sm" variant="outline" onClick={() => quickFill('police@department.gov')}>Police</Button>
-                <Button size="sm" variant="outline" onClick={() => quickFill('municipal@department.gov')}>Municipal</Button>
-                <Button size="sm" variant="outline" onClick={() => quickFill('hospital@department.gov')}>Hospital</Button>
-                <Button size="sm" variant="outline" onClick={() => quickFill('ngo@department.gov')}>NGO</Button>
-              </div>
-            )}
 
             <Button type="submit" className="w-full" isLoading={isLoading}>
               {isLogin ? 'Login' : 'Register'}

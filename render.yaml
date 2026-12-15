@@ -18,7 +18,11 @@ services:
       - key: CLIENT_URL
         sync: false
       - key: ALLOW_PUBLIC_ROLE_REGISTRATION
-        value: "true"
+        value: "false"
+      - key: ADMIN_INVITE_CODE
+        generateValue: true
+      - key: STAFF_INVITE_CODE
+        generateValue: true
 
   - type: web
     name: civicconnect-web

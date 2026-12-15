@@ -27,18 +27,19 @@ app.set("trust proxy", 1);
 
 const allowedOrigins = (process.env.CLIENT_URL || "")
   .split(",")
-  .map((o) => o.trim())
+  .map((o) => o.trim().replace(/\/+$/, ""))
   .filter(Boolean);
 
 app.use(helmet({ crossOriginResourcePolicy: false }));
 app.use(
   cors({
     origin: (origin, callback) => {
+      const normalizedOrigin = origin ? origin.replace(/\/+$/, "") : "";
       if (
         !origin ||
         allowedOrigins.length === 0 ||
         allowedOrigins.includes("*") ||
-        allowedOrigins.includes(origin)
+        allowedOrigins.includes(normalizedOrigin)
       ) {
         return callback(null, true);
       }

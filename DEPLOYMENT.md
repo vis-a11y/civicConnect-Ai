@@ -21,12 +21,13 @@ See [server/.env.example](server/.env.example):
 - `CLIENT_URL`: Comma-separated allowed frontend origins (e.g. `https://civicconnect.vercel.app`)
 - `UPLOAD_DIR`: Local disk directory for uploaded images (mount a persistent volume in production, or swap to S3/Cloudinary for ephemeral containers)
 - `SERVE_CLIENT`: Set `true` only when serving `client/dist` from the Node server
-- `ALLOW_PUBLIC_ROLE_REGISTRATION`: Set `false` in strict production to restrict self-signup to `citizen` unless `ADMIN_INVITE_CODE` or `STAFF_INVITE_CODE` is supplied
+- `ALLOW_PUBLIC_ROLE_REGISTRATION`: Set `false` in production (`render.yaml` defaults to `false` with auto-generated `ADMIN_INVITE_CODE` / `STAFF_INVITE_CODE`) to restrict public self-signup to `citizen` unless an invite code is supplied
+- `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_CITIZEN_EMAIL`, `SEED_CITIZEN_PASSWORD`: Used by `npm run seed` in production (`NODE_ENV=production`) without falling back to dev defaults
 
 ### Frontend (`client/`)
 See [client/.env.example](client/.env.example):
 - `VITE_API_URL`:
-  - `/api` when behind the same origin (Webpack dev proxy, Nginx reverse proxy, or `SERVE_CLIENT=true`)
+  - `/api` when behind the same origin (Vite dev proxy, Nginx reverse proxy, or `SERVE_CLIENT=true`)
   - `https://<your-api-domain>/api` when hosting frontend separately (Vercel / Netlify / Render Static Site)
 
 ---
@@ -61,7 +62,7 @@ Services:
      - `CLIENT_URL`: URL of `civicconnect-web` (e.g. `https://civicconnect-web.onrender.com`)
    - `civicconnect-web`:
      - `VITE_API_URL`: `https://civicconnect-api.onrender.com/api`
-4. Trigger a redeploy of `civicconnect-web` after setting `VITE_API_URL` (Webpack embeds `VITE_*` variables at build time).
+4. Trigger a redeploy of `civicconnect-web` after setting `VITE_API_URL` (Vite embeds `VITE_*` variables at build time).
 
 ---
 

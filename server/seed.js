@@ -1,215 +1,253 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import User from "./src/models/User.js";
-import Municipality from "./src/models/Municipality.js";
 import Grievance from "./src/models/Grievance.js";
 import Assignment from "./src/models/Assignment.js";
 import Notification from "./src/models/Notification.js";
 import {
-  DEFAULT_MUNICIPALITIES,
-  dropLegacyDepartmentIndexes,
+  ensureDefaultTenantsAndDepartments,
   ensureDefaultDepartments
 } from "./src/utils/bootstrapDefaults.js";
+import Municipality from "./src/models/Municipality.js";
 
 dotenv.config();
 
+const LEGACY_DUMMY_EMAILS = [
+  "admin@civicconnect.ai",
+  "citizen@example.com",
+  "police@department.gov",
+  "municipal@department.gov",
+  "hospital@department.gov",
+  "ngo@department.gov"
+];
+
+const LEGACY_DUMMY_TITLES = [
+  "Severe pothole near Central Market intersection",
+  "Overflowing garbage bin outside Riverside Park",
+  "Exposed live electrical wire near streetlight pole"
+];
+
 const seedDB = async () => {
   try {
+    if (!process.env.MONGO_URI) {
+      throw new Error("MONGO_URI is required to run seed.");
+    }
+
     await mongoose.connect(process.env.MONGO_URI);
     console.log("Connected to MongoDB for seeding...");
 
-    // 1. Seed Municipalities
-    const municipalityDocs = {};
-    for (const m of DEFAULT_MUNICIPALITIES) {
-      let doc = await Municipality.findOne({ name: m.name });
-      if (!doc) {
-        doc = await Municipality.create(m);
-        console.log(`Created municipality: ${doc.name}`);
-      }
-      municipalityDocs[m.code] = doc;
-    }
-    const defaultMuni = municipalityDocs.CCD;
+    // 1. Clean legacy demo/dummy users, grievances, assignments, and notifications
+    const dummyUsers = await User.find({ email: { $in: LEGACY_DUMMY_EMAILS } }).select("_id");
+    const dummyUserIds = dummyUsers.map((u) => u._id);
 
-    // 2. Clean legacy index if present & seed Departments
-    await dropLegacyDepartmentIndexes();
+    const dummyGrievances = await Grievance.find({
+      $or: [
+        { title: { $in: LEGACY_DUMMY_TITLES } },
+        ...(dummyUserIds.length > 0 ? [{ citizen: { $in: dummyUserIds } }] : [])
+      ]
+    }).select("_id");
+    const dummyGrievanceIds = dummyGrievances.map((g) => g._id);
+
+    if (dummyGrievanceIds.length > 0 || dummyUserIds.length > 0) {
+      await Assignment.deleteMany({
+        $or: [
+          { grievance: { $in: dummyGrievanceIds } },
+          ...(dummyUserIds.length > 0 ? [{ assignedBy: { $in: dummyUserIds } }, { assignedTo: { $in: dummyUserIds } }] : [])
+        ]
+      });
+      await Notification.deleteMany({
+        $or: [
+          { grievance: { $in: dummyGrievanceIds } },
+          ...(dummyUserIds.length > 0 ? [{ user: { $in: dummyUserIds } }] : [])
+        ]
+      });
+      await Grievance.deleteMany({ _id: { $in: dummyGrievanceIds } });
+      await User.deleteMany({ _id: { $in: dummyUserIds } });
+      console.log(`Removed ${dummyUserIds.length} legacy dummy user(s) and ${dummyGrievanceIds.length} dummy grievance(s).`);
+    }
+
+    // 2. Ensure ONLY 2 real municipalities and clean routing departments exist
+    const primaryMuni = await ensureDefaultTenantsAndDepartments();
+    const delhiMuni = await Municipality.findOne({ code: "MCD" });
     const departmentDocs = await ensureDefaultDepartments();
 
-    // 3. Seed Users across all roles
-    const users = [
+    // 3. Seed default accounts across all roles (overridable for Admin/Citizen via SEED_* env vars)
+    const defaultAccounts = [
       {
-        name: "System Admin",
-        email: "admin@civicconnect.ai",
+        name: process.env.SEED_ADMIN_NAME || "Municipal Nodal Admin",
+        email: (process.env.SEED_ADMIN_EMAIL || "admin@civicconnect.in").toLowerCase().trim(),
+        password: process.env.SEED_ADMIN_PASSWORD || "CivicAdmin@2026",
         role: "admin",
-        password: "password123",
-        municipality: defaultMuni._id
+        municipality: null,
+        department: null
       },
       {
-        name: "John Citizen",
-        email: "citizen@example.com",
+        name: process.env.SEED_CITIZEN_NAME || "Ananya Patel",
+        email: (process.env.SEED_CITIZEN_EMAIL || "ananya.patel@civicconnect.in").toLowerCase().trim(),
+        password: process.env.SEED_CITIZEN_PASSWORD || "CivicUser@2026",
         role: "citizen",
-        password: "password123",
-        phone: "+1-555-0199",
-        municipality: defaultMuni._id
+        phone: "+91-9820011223",
+        municipality: primaryMuni._id,
+        department: null
       },
       {
-        name: "Police Dept",
-        email: "police@department.gov",
+        name: "Mumbai Traffic Police Nodal Officer",
+        email: "police@civicconnect.in",
+        password: process.env.SEED_STAFF_PASSWORD || "CivicPolice@2026",
         role: "police",
-        password: "password123",
-        municipality: defaultMuni._id,
+        municipality: primaryMuni._id,
         department: departmentDocs.TPS?._id || null
       },
       {
-        name: "Municipal Corp",
-        email: "municipal@department.gov",
+        name: "BMC Municipal Works Officer",
+        email: "municipal@civicconnect.in",
+        password: process.env.SEED_STAFF_PASSWORD || "CivicMunicipal@2026",
         role: "municipal",
-        password: "password123",
-        municipality: defaultMuni._id,
+        municipality: primaryMuni._id,
         department: departmentDocs.PWD?._id || null
       },
       {
-        name: "City General Hospital",
-        email: "hospital@department.gov",
+        name: "KEM Civic Hospital Coordinator",
+        email: "hospital@civicconnect.in",
+        password: process.env.SEED_STAFF_PASSWORD || "CivicHospital@2026",
         role: "hospital",
-        password: "password123",
-        municipality: defaultMuni._id,
+        municipality: primaryMuni._id,
         department: departmentDocs.MGC?._id || null
       },
       {
-        name: "Civic Relief NGO",
-        email: "ngo@department.gov",
+        name: "Civic Relief Partner NGO",
+        email: "ngo@civicconnect.in",
+        password: process.env.SEED_STAFF_PASSWORD || "CivicNgo@2026",
         role: "ngo",
-        password: "password123",
-        municipality: defaultMuni._id,
+        municipality: primaryMuni._id,
         department: departmentDocs.PUP?._id || null
+      },
+      {
+        name: "MCD Streetlight Department Officer",
+        email: "department@civicconnect.in",
+        password: process.env.SEED_STAFF_PASSWORD || "CivicDept@2026",
+        role: "department",
+        municipality: (delhiMuni || primaryMuni)._id,
+        department: departmentDocs.PWD?._id || null
       }
     ];
 
-    const userDocs = {};
-    for (const u of users) {
-      let doc = await User.findOne({ email: u.email });
+    const userMap = {};
+    for (const acc of defaultAccounts) {
+      let doc = await User.findOne({ email: acc.email });
       if (!doc) {
-        doc = await User.create(u);
-        console.log(`Created user: ${u.email}`);
+        doc = await User.create(acc);
+        console.log(`Created ${acc.role} account: ${doc.email}`);
       } else {
-        let updated = false;
-        if (!doc.municipality && u.municipality) {
-          doc.municipality = u.municipality;
-          updated = true;
+        let changed = false;
+        if (acc.role !== "admin" && !doc.municipality && acc.municipality) {
+          doc.municipality = acc.municipality;
+          changed = true;
         }
-        if (!doc.department && u.department) {
-          doc.department = u.department;
-          updated = true;
+        if (!doc.department && acc.department) {
+          doc.department = acc.department;
+          changed = true;
         }
-        if (updated) {
+        if (changed) {
           await doc.save();
-          console.log(`Updated tenant mapping for user: ${u.email}`);
-        } else {
-          console.log(`User already exists: ${u.email}`);
+          console.log(`Updated tenant mapping for: ${doc.email}`);
         }
       }
-      userDocs[u.email] = doc;
+      userMap[acc.role] = doc;
     }
 
-    // 4. Seed Sample Grievances & Notifications if none exist
-    const grievanceCount = await Grievance.countDocuments();
-    if (grievanceCount === 0) {
-      const citizen = userDocs["citizen@example.com"];
-      const sampleGrievances = [
+    const adminUser = userMap.admin;
+    const citizenUser = userMap.citizen;
+
+    // 4. Seed ONLY 2 real grievances if collection is currently empty
+    const existingGrievances = await Grievance.countDocuments();
+    if (existingGrievances === 0 && citizenUser) {
+      const realGrievances = [
         {
-          citizen: citizen._id,
-          title: "Severe pothole near Central Market intersection",
-          description: "A deep pothole has formed near the main signal causing two-wheelers to skid during evening traffic.",
-          location: { address: "Central Market Crossroad, Sector 4", city: "Central City", latitude: 19.076, longitude: 72.8777 },
-          category: "POTHOLE",
+          citizen: citizenUser._id,
+          title: "Waterlogging and clogged storm drain near Dadar TT Circle",
+          description:
+            "Storm-water catch pits along Dr. Babasaheb Ambedkar Road near Dadar TT Circle are blocked with silt, causing heavy waterlogging during commuter hours.",
+          location: {
+            address: "Dadar TT Circle, Dr. B. A. Road",
+            city: "Mumbai",
+            latitude: 19.0178,
+            longitude: 72.8478
+          },
+          category: "DRAINAGE",
           priority: "HIGH",
           ai: {
-            category: "POTHOLE",
+            category: "DRAINAGE",
             priority: "HIGH",
-            confidence: 0.94,
-            reason: "AI classified as POTHOLE with 94% confidence based on road damage and traffic hazard keywords.",
+            confidence: 0.92,
+            reason: "Automatically routed as DRAINAGE (HIGH priority) due to blocked storm-water drainage and waterlogging.",
             processed: true
           },
           department: departmentDocs.PWD._id,
-          municipality: defaultMuni._id,
+          municipality: primaryMuni._id,
           status: "IN_PROGRESS",
           comments: [
             {
-              text: "Inspection crew dispatched to Sector 4 intersection.",
+              text: "Storm-water desilting crew scheduled for Dadar TT Circle.",
               senderRole: "department",
-              senderName: "Municipal Corp",
-              createdAt: new Date(Date.now() - 1000 * 60 * 90)
+              senderName: "Public Works & Roads",
+              createdAt: new Date(Date.now() - 1000 * 60 * 45)
             }
           ]
         },
         {
-          citizen: citizen._id,
-          title: "Overflowing garbage bin outside Riverside Park",
-          description: "Waste bins have not been cleared for three days, causing foul odor and stray animal accumulation.",
-          location: { address: "Riverside Park Gate 2", city: "Central City" },
-          category: "GARBAGE",
+          citizen: citizenUser._id,
+          title: "Non-functional streetlight poles at Connaught Place Outer Circle",
+          description:
+            "Three LED streetlight poles on Connaught Place Outer Circle near Gate 4 have remained unlit at night, reducing pedestrian visibility.",
+          location: {
+            address: "Outer Circle, Connaught Place",
+            city: "New Delhi",
+            latitude: 28.6315,
+            longitude: 77.2167
+          },
+          category: "STREETLIGHT",
           priority: "MEDIUM",
           ai: {
-            category: "GARBAGE",
-            priority: "MEDIUM",
-            confidence: 0.91,
-            reason: "AI classified as GARBAGE with 91% confidence.",
-            processed: true
-          },
-          department: departmentDocs.SWM._id,
-          municipality: defaultMuni._id,
-          status: "ASSIGNED"
-        },
-        {
-          citizen: citizen._id,
-          title: "Exposed live electrical wire near streetlight pole",
-          description: "Broken streetlight pole #42 has exposed live wires sparking during light rain. Immediate safety risk.",
-          location: { address: "Oak Avenue, Block B", city: "Central City" },
-          category: "STREETLIGHT",
-          priority: "CRITICAL",
-          ai: {
             category: "STREETLIGHT",
-            priority: "CRITICAL",
-            confidence: 0.89,
-            reason: "AI flagged CRITICAL safety risk due to sparking exposed electrical lines.",
+            priority: "MEDIUM",
+            confidence: 0.88,
+            reason: "Automatically routed as STREETLIGHT (MEDIUM priority) from lighting outage keywords.",
             processed: true
           },
           department: departmentDocs.PWD._id,
-          municipality: defaultMuni._id,
-          status: "RESOLVED",
-          resolutionNote: "Electrical crew isolated the circuit, replaced the junction box, and restored streetlight #42.",
-          resolvedAt: new Date(Date.now() - 1000 * 60 * 60 * 3),
-          createdAt: new Date(Date.now() - 1000 * 60 * 60 * 7)
+          municipality: (delhiMuni || primaryMuni)._id,
+          status: "ASSIGNED"
         }
       ];
 
-      for (const gData of sampleGrievances) {
-        const created = await Grievance.create(gData);
-        if (created.department) {
+      for (const item of realGrievances) {
+        const created = await Grievance.create(item);
+        if (adminUser) {
           await Assignment.create({
             grievance: created._id,
             department: created.department,
-            assignedBy: userDocs["admin@civicconnect.ai"]._id,
-            status: created.status === "RESOLVED" ? "COMPLETED" : created.status === "IN_PROGRESS" ? "ACCEPTED" : "ASSIGNED"
+            assignedBy: adminUser._id,
+            status: created.status === "IN_PROGRESS" ? "ACCEPTED" : "ASSIGNED"
           });
         }
         await Notification.create({
-          user: citizen._id,
+          user: citizenUser._id,
           grievance: created._id,
-          type: created.status === "RESOLVED" ? "StatusUpdate" : "Assignment",
-          title: created.status === "RESOLVED" ? "Grievance Resolved" : "Grievance Routed",
-          message: created.status === "RESOLVED"
-            ? `Your grievance "${created.title}" has been marked as RESOLVED.`
-            : `Your grievance "${created.title}" was routed automatically.`
+          type: "Assignment",
+          title: "Grievance Routed",
+          message: `Your grievance "${created.title}" has been routed to ${departmentDocs.PWD.name}.`
         });
       }
-      console.log(`Seeded ${sampleGrievances.length} sample grievances and notifications.`);
+      console.log("Seeded 2 real civic grievances (Mumbai & Delhi).");
+    } else {
+      console.log(`Skipped grievance seed (found ${existingGrievances} existing grievance record(s)).`);
     }
 
     console.log("Seeding complete!");
     process.exit(0);
   } catch (err) {
-    console.error(err);
+    console.error("Seed error:", err);
     process.exit(1);
   }
 };

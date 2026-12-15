@@ -29,6 +29,8 @@ services:
       CLIENT_URL: ${CLIENT_URL:-http://localhost:3000,http://localhost}
       UPLOAD_DIR: /app/uploads
       ALLOW_PUBLIC_ROLE_REGISTRATION: ${ALLOW_PUBLIC_ROLE_REGISTRATION:-true}
+      ADMIN_INVITE_CODE: ${ADMIN_INVITE_CODE:-}
+      STAFF_INVITE_CODE: ${STAFF_INVITE_CODE:-}
     ports:
       - "5000:5000"
     volumes:

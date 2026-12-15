@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Grievance from "../models/Grievance.js";
 import Department from "../models/Department.js";
+import Municipality from "../models/Municipality.js";
 import Assignment from "../models/Assignment.js";
 import { notify } from "../services/notificationService.js";
 import { resolveGrievanceId } from "./grievanceController.js";
@@ -20,6 +21,24 @@ function computeAvgResolutionHours(items) {
   );
   return totalMs / resolvedWithTimes.length / (1000 * 60 * 60);
 }
+
+export const getPublicMetrics = async (_, res) => {
+  const [items, activeMunicipalities] = await Promise.all([
+    Grievance.find({}).select("status createdAt resolvedAt"),
+    Municipality.countDocuments({ isActive: true })
+  ]);
+
+  const totalGrievances = items.length;
+  const resolvedCount = items.filter((g) => g.status === "RESOLVED").length;
+  const avgHours = computeAvgResolutionHours(items);
+
+  res.json({
+    totalGrievances,
+    resolvedCount,
+    activeMunicipalities,
+    processingSpeedAvg: formatDuration(avgHours)
+  });
+};
 
 export const dashboard = async (req, res) => {
   const filter = {};
