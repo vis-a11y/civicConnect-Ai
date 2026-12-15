@@ -1,0 +1,17 @@
+{
+  "name": "civicconnect-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CivicConnect AI - Municipal Grievance Routing Platform",
+  "scripts": {
+    "install:client": "npm --prefix client ci",
+    "install:server": "npm --prefix server ci",
+    "install:all": "npm run install:server && npm run install:client",
+    "build:client": "npm --prefix client run build",
+    "lint:client": "npm --prefix client run lint",
+    "seed": "npm --prefix server run seed",
+    "start:server": "npm --prefix server start",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev"
+  }
+}

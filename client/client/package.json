@@ -1,0 +1,5 @@
+{
+  "optionalDependencies": {
+    "@rolldown/binding-wasm32-wasi": "^1.5.0"
+  }
+}
